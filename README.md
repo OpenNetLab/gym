@@ -4,6 +4,41 @@
 
 This gym leverages NS3 and WebRTC, which can be used by reinforcement learning or other methods to build a Bandwidth Controller for WebRTC.
 
+### Verify packet send timestamps
+
+The previous Gym output reconstructed send timestamps by accumulating RTP
+Absolute Send Time deltas in receive order. When packets arrived out of
+order, the reconstruction discarded negative deltas and could place a send
+timestamp after its receive timestamp.
+
+Gym now records the send time at RTP handoff, carries it in an ns-3 packet
+tag, and records arrival at UDP reception using the same simulation clock.
+The existing `send_time_ms` and `arrival_time_ms` fields report those times in
+integer milliseconds.
+
+Build `target/gym` from this checkout and run the synthetic case at a fixed
+target rate of 1 Mbps. The RTT drops from 320 ms to 20 ms at 3 seconds.
+
+```sh
+python3 scripts/reproduce_rtt_drop.py
+```
+
+For a comparison, run the same command with `GYM_ROOT` set to the path of a
+built checkout of upstream commit `12d9d7c`. The script counts packets for
+which `arrival_time_ms - send_time_ms` is negative and counts adjacent
+decreases in send time in receive order.
+
+The upstream build reported 324 negative delays out of 589 packets. The
+fixed build reported zero out of 589 and seven decreases in send time in
+receive order, confirming that the scenario still reordered packets.
+
+The regression tests run this scenario through the Python interface and
+check that standalone mode still emits packet statistics:
+
+```sh
+python3 -m pytest alphartc_gym/tests/test_send_timestamps.py
+```
+
 ### Usage
 
 You can use this Gym by a Python interface that was defined in [gym.py](alphartc_gym/gym.py). Here is an example [gym-example](https://github.com/OpenNetLab/gym-example) to use this Gym training a bandwidth estimator.

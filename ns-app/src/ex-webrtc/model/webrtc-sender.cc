@@ -1,5 +1,7 @@
 #include "webrtc-sender.h"
 #include "ns3/log.h"
+#include "ns3/simulator.h"
+#include "simulation-send-time-tag.h"
 #include "call/call.h"
 #include "rtc_base/net_helper.h"
 #include "rtc_base/network/sent_packet.h"
@@ -72,6 +74,7 @@ bool WebrtcSender::SendRtp(const uint8_t* packet,
         return true;
     }
     NS_ASSERT(length<1500 && length>0);
+    const int64_t send_time_ns = Simulator::Now().GetNanoSeconds();
     int64_t send_time_ms = m_clock->TimeInMilliseconds();
     rtc::SentPacket sent_packet;
     sent_packet.packet_id = options.packet_id;
@@ -84,7 +87,7 @@ bool WebrtcSender::SendRtp(const uint8_t* packet,
     {
         rtc::Buffer buffer(packet, length);
         std::unique_lock<std::mutex> lock(m_rtpMutex);
-        m_rtpQ.push_back(std::move(buffer));
+        m_rtpQ.emplace_back(std::move(buffer), send_time_ns);
     }
     bool output = false;
     uint32_t now = Simulator::Now().GetMilliSeconds();
@@ -161,8 +164,9 @@ void WebrtcSender::DeliveryPacket(){
     {
         std::unique_lock<std::mutex> lock(m_rtpMutex);
         while(!m_rtpQ.empty()){
-            rtc::Buffer& buffer = m_rtpQ.front();
-            Ptr<Packet> packet = Create<Packet>(buffer.data(), buffer.size());
+            const auto& queued = m_rtpQ.front();
+            Ptr<Packet> packet = Create<Packet>(queued.first.data(), queued.first.size());
+            packet->AddPacketTag(SimulationSendTimeTag(queued.second));
             sendQ.push_back(packet);
             m_rtpQ.pop_front();
         }

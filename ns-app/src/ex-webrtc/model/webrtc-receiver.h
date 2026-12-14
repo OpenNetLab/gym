@@ -7,6 +7,7 @@
 #include "ns3/network-module.h"
 #include "ns3/internet-module.h"
 #include "ns3/webrtc-config.h"
+#include "test/rtp_header_parser.h"
 #include "test/scenario/transport_base.h"
 #include "call/call.h"
 
@@ -24,6 +25,8 @@ public:
   void Bind(uint16_t port);
   uint16_t GetBindPort() const;
   void ConfigurePeer(Ipv4Address addr, uint16_t port);
+  using PacketObserver = Callback<void, int64_t, int64_t, size_t, const webrtc::RTPHeader&>;
+  void SetPacketObserver(PacketObserver observer);
   void Construct(webrtc::Clock* sender_clock, webrtc::Call* sender_call) override{}
   bool SendRtp(const uint8_t* packet,
                size_t length,
@@ -54,6 +57,8 @@ private:
   std::deque<rtc::Buffer> m_rtpQ;
   std::mutex m_rtcpMutex;
   std::deque<rtc::Buffer> m_rtcpQ;
+  PacketObserver m_packetObserver;
+  std::unique_ptr<webrtc::RtpHeaderParser> m_rtpParser;
   uint32_t m_packetOverhead{0};
   uint32_t m_context{0};
 };

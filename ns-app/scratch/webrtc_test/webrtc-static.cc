@@ -1,5 +1,4 @@
 #include "gym_connector.h"
-#include "network_estimator_proxy_factory.h"
 #include "network_controller_proxy_factory.h"
 #include "trace_player.h"
 
@@ -153,8 +152,7 @@ int main(int argc, char *argv[]){
     }
 
     auto cc_factory = std::make_shared<NetworkControllerProxyFactory>(gym_conn);
-    auto se_factory = std::make_shared<NetworkStateEstimatorProxyFactory>(gym_conn);
-    auto webrtc_manager = std::make_unique<WebrtcSessionManager>(0, duration_time_ms, cc_factory, se_factory);
+    auto webrtc_manager = std::make_unique<WebrtcSessionManager>(0, duration_time_ms, cc_factory);
     webrtc_manager->SetFrameHxW(video_height,video_width);
     webrtc_manager->CreateClients();
 
@@ -162,6 +160,7 @@ int main(int argc, char *argv[]){
     uint16_t recvPort=5000;
     auto sender = CreateApp<WebrtcSender>(nodes.Get(0), sendPort, 0, duration_time_ms, webrtc_manager.get());
     auto receiver = CreateApp<WebrtcReceiver>(nodes.Get(1), recvPort, 0, duration_time_ms, webrtc_manager.get());
+    receiver->SetPacketObserver(MakeCallback(&GymConnector::ProduceStates, &gym_conn));
     ConnectApp(sender, receiver);
 
     Simulator::Stop (MilliSeconds(duration_time_ms + 1));

@@ -103,14 +103,14 @@ NetworkControlUpdate GymConnector::GetNetworkControlUpdate(const Timestamp& at_t
 }
 
 void GymConnector::ProduceStates(
-    int64_t arrival_time_ms,
+    int64_t send_time_ns,
+    int64_t arrival_time_ns,
     size_t payload_size,
-    const RTPHeader& header,
-    const PacketResult& packet_result) {
+    const RTPHeader& header) {
 
     nlohmann::json j;
-    j["send_time_ms"] = packet_result.sent_packet.send_time.ms();
-    j["arrival_time_ms"] = packet_result.receive_time.ms();
+    j["send_time_ms"] = send_time_ns / 1000000;
+    j["arrival_time_ms"] = (arrival_time_ns + 500000) / 1000000;  // Preserve rounding to the nearest millisecond.
     j["payload_type"] = header.payloadType;
     j["sequence_number"] = header.sequenceNumber;
     j["ssrc"] = header.ssrc;
