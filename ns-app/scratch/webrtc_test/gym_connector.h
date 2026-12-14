@@ -31,10 +31,10 @@ class GymConnector {
   webrtc::NetworkControlUpdate GetNetworkControlUpdate(const webrtc::Timestamp & at_time) const;
 
   void ProduceStates(
-      int64_t arrival_time_ms,
+      int64_t send_time_ns,
+      int64_t arrival_time_ns,
       size_t payload_size,
-      const webrtc::RTPHeader& header,
-      const webrtc::PacketResult& packet_result);
+      const webrtc::RTPHeader& header);
 
   std::list<nlohmann::json> ConsumeStats();
 

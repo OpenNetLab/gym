@@ -1,0 +1,18 @@
+{
+  "uplink": {
+    "trace_pattern": [
+      {
+        "duration": 3000,
+        "capacity": 5000,
+        "loss": 0,
+        "rtt": 320
+      },
+      {
+        "duration": 3500,
+        "capacity": 5000,
+        "loss": 0,
+        "rtt": 20
+      }
+    ]
+  }
+}

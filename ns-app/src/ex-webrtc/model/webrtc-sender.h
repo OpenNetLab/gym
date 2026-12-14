@@ -12,6 +12,7 @@
 
 #include <deque>
 #include <mutex>
+#include <utility>
 
 namespace ns3 {
 
@@ -55,7 +56,7 @@ private:
   webrtc::Call* m_call{nullptr};
   uint32_t m_seq{1};
   std::mutex m_rtpMutex;
-  std::deque<rtc::Buffer> m_rtpQ;
+  std::deque<std::pair<rtc::Buffer, int64_t>> m_rtpQ;
   std::mutex m_rtcpMutex;
   std::deque<rtc::Buffer> m_rtcpQ;
   int64_t m_lastTraceTime{0};

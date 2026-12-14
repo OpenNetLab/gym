@@ -1,5 +1,9 @@
 #include "webrtc-receiver.h"
+#include "ns3/abort.h"
 #include "ns3/log.h"
+#include "ns3/simulator.h"
+#include "api/rtp_headers.h"
+#include "simulation-send-time-tag.h"
 #include "rtc_base/net_helper.h"
 #include "api/test/network_emulation/network_emulation_interfaces.h"
 
@@ -33,6 +37,11 @@ InetSocketAddress WebrtcReceiver::GetLocalAddress() {
 void WebrtcReceiver::ConfigurePeer(Ipv4Address addr, uint16_t port) {
     m_peerIp = addr;
     m_peerPort = port;
+}
+
+void WebrtcReceiver::SetPacketObserver(PacketObserver observer) {
+    m_packetObserver = observer;
+    m_rtpParser = webrtc::RtpHeaderParser::CreateForTest();
 }
 
 void WebrtcReceiver::Bind(uint16_t port) {
@@ -148,6 +157,7 @@ void WebrtcReceiver::SendToNetwork(Ptr<Packet> p) {
 void WebrtcReceiver::RecvPacket(Ptr<Socket> socket) {
     Address remoteAddr;
     auto packet = socket->RecvFrom(remoteAddr);
+    const int64_t arrival_time_ns = Simulator::Now().GetNanoSeconds();
     if (!m_knowPeer) {
         m_peerIp = InetSocketAddress::ConvertFrom(remoteAddr).GetIpv4 ();
         uint16_t port = m_peerPort;
@@ -161,8 +171,17 @@ void WebrtcReceiver::RecvPacket(Ptr<Socket> socket) {
     uint8_t buf[1500]={'\0'};
     packet->CopyData(buf, recv);
     if (!webrtc::RtpHeaderParser::IsRtcp(buf, recv)) {
-        auto ssrc = webrtc::RtpHeaderParser::GetSsrc(buf, recv);
-        if (!ssrc.has_value()) {
+        if (!m_packetObserver.IsNull()) {
+            webrtc::RTPHeader header;
+            if (!m_rtpParser->Parse(buf, recv, &header)) {
+                return;
+            }
+            SimulationSendTimeTag sent;
+            NS_ABORT_MSG_IF(!packet->PeekPacketTag(sent), "Gym RTP packet has no simulation send time");
+            // Match the existing Gym payload_size field, which includes RTP padding.
+            const size_t payload_size = recv - header.headerLength;
+            m_packetObserver(sent.GetNanoseconds(), arrival_time_ns, payload_size, header);
+        } else if (!webrtc::RtpHeaderParser::GetSsrc(buf, recv).has_value()) {
             return;
         }
     }
